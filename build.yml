@@ -1,0 +1,22 @@
+name: Build AHbsolutore
+on: { push: { branches: [ main, master ] }, workflow_dispatch: {} }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.7 }
+      - name: Build payload (hooks that go inside TikTok)
+        run: gradle :payload:assembleRelease --no-daemon
+      - name: Put payload into the app
+        run: cp payload/build/outputs/apk/release/payload-release-unsigned.apk app/src/main/assets/payload.apk
+      - name: Signing key (only if repo has none)
+        run: |
+          [ -f app/src/main/assets/ahb.p12 ] || keytool -genkeypair -keystore app/src/main/assets/ahb.p12 -storetype PKCS12 -storepass ahbsolutok -keypass ahbsolutok -alias ahb -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=AHbsoluTok"
+      - name: Build AHbsolutore
+        run: gradle :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: { name: AHbsolutore-apk, path: app/build/outputs/apk/debug/app-debug.apk }
